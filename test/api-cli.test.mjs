@@ -117,6 +117,11 @@ test('every supported named request field reaches its transport with the same va
     if (verification.maxIntegerFields?.[field.jsonName]) value = verification.maxIntegerFields[field.jsonName];
     const argument = field.repeated || ['map', 'message'].includes(field.kind) ? JSON.stringify(value) : String(value);
     const baseline = verifiedInput(method);
+    for (const group of verification.fieldsRequiredTogether ?? []) {
+      if (!group.includes(field.jsonName)) continue;
+      for (const name of group)
+        baseline[name] = sampleField(method.inputFields.find(definition => definition.jsonName === name));
+    }
     delete baseline[field.jsonName];
     const expected = validateApiRequest(method, { ...baseline, [field.jsonName]: value });
     const option = field.jsonName.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
@@ -154,6 +159,18 @@ test('unverified request fields and modes cannot bypass support through raw JSON
       for (const value of alternatives.filter(value => !allowed.includes(value))) rejects.push({ ...verifiedInput(method), [field]: value });
       rejects.push({ ...verifiedInput(method), [field]: null });
     }
+    for (const field of verification.nonBlankStringFields ?? []) {
+      const definition = method.inputFields.find(value => value.jsonName === field);
+      rejects.push({ ...verifiedInput(method), [field]: definition.repeated ? ['  '] : '  ' });
+    }
+    for (const [field, maximum] of Object.entries(verification.maxArrayItems ?? {})) {
+      const definition = method.inputFields.find(value => value.jsonName === field);
+      rejects.push({ ...verifiedInput(method), [field]: Array(maximum + 1).fill(sampleField({ ...definition, repeated:false })) });
+    }
+    for (const group of verification.fieldsRequiredTogether ?? []) for (const field of group) {
+      const definition = method.inputFields.find(value => value.jsonName === field);
+      rejects.push({ ...verifiedInput(method), [field]: sampleField(definition) });
+    }
     for (const [field, maximum] of Object.entries(verification.maxIntegerFields ?? {})) rejects.push({ ...verifiedInput(method), [field]: (BigInt(maximum) + 1n).toString() });
     for (const [field, minimum] of Object.entries(verification.minIntegerFields ?? {})) rejects.push({ ...verifiedInput(method), [field]: (BigInt(minimum) - 1n).toString() });
     for (const group of verification.mutuallyExclusiveTrueFields ?? []) rejects.push({ ...verifiedInput(method), ...Object.fromEntries(group.map(field => [field, true])) });
@@ -180,6 +197,48 @@ test('request-mode constraints compare canonical aliases and preserve permitted 
   await runApiCli(['api', 'GrokBotService.BeginGrokBotAttachmentUpload', '--json',
     '{"supports_multipart":false,"supports_store_attachment_refs":true,"size_bytes":"5.242880e6"}'], client, { print() {} });
   assert.deepEqual(actual, { supportsMultipart: false, supportsStoreAttachmentRefs: true, sizeBytes: '5242880' });
+});
+
+test('new workflow requests use only the verified search, skill and storage modes', async () => {
+  const calls = [];
+  const client = { async rpc(name, body) { calls.push([name, body]); return {}; } };
+  const run = (name, input) => runApiCli(['api', name, '--json', JSON.stringify(input)], client, { print() {} });
+  const search = { agentId: 'owned-bot', query: 'fixture', target: 'FILES', limit: 2 };
+  await assert.rejects(run('SearchGrokBotTranscripts', { ...search, before_seq: '9223372036854775808' }),
+    { code: 'request_not_live_verified' });
+  await assert.rejects(run('SearchGrokBotTranscripts', { ...search, continuation: 'opaque-token' }),
+    { code: 'request_not_live_verified' });
+  await run('SearchGrokBotTranscripts', { ...search, target: 1, before_seq: '9223372036854775808' });
+  assert.equal(calls.at(-1)[1].target, 'GROK_BOT_TRANSCRIPT_SEARCH_TARGET_MESSAGES');
+  assert.equal(calls.at(-1)[1].beforeSeq, '9223372036854775808');
+
+  const skill = { agentId: 'owned-bot', name: 'fixture', content: 'New instructions' };
+  await assert.rejects(run('UpdateGrokBotAgentSkill', { ...skill, expected_content: 'Old instructions' }),
+    { code: 'request_not_live_verified' });
+  await run('UpdateGrokBotAgentSkill', { ...skill, expected_content: 'Old instructions', expected_description: '' });
+  assert.deepEqual(calls.at(-1), ['UpdateGrokBotAgentSkill', { ...skill, expectedContent: 'Old instructions', expectedDescription: '' }]);
+
+  await assert.rejects(run('ResolveGrokBotAgentFileReads', { agent_id: 'owned-bot', store: 2, paths: ['fixture.txt'] }),
+    { code: 'request_not_live_verified' });
+  await run('ResolveGrokBotAgentFileReads', { agent_id: 'owned-bot', store: 1, paths: ['fixture.txt'] });
+  assert.equal(calls.at(-1)[1].store, 'GROK_BOT_AGENT_FILE_STORE_BOT');
+  assert.equal(calls.length, 3);
+});
+
+test('new desktop schema fields remain reference-only for existing CLI operations', async () => {
+  const forbidden = new Proxy({}, { get() { assert.fail('Unverified request fields must fail before client access.'); } });
+  await assert.rejects(runApiCli(['api', 'AiService.AvailableModels', '--json', '{"includeCloudAgentDefaultModel":true}'], forbidden),
+    { code: 'request_not_live_verified' });
+  await assert.rejects(runApiCli(['api', 'AiService.AvailableModels', '--json', '{"byokEnabled":true}'], forbidden),
+    /unknown field/);
+  for (const config of [{ sample_rate_hz: 16000 }, { diarize: false }]) {
+    await assert.rejects(runApiCli(['api', 'AiService.StreamStt', '--json', JSON.stringify({ config })], forbidden),
+      { code: 'request_not_live_verified' });
+  }
+  const requests = [];
+  const client = { async *duplex(_name, source) { for await (const request of source) requests.push(request); } };
+  await runApiCli(['api', 'AiService.StreamStt', '--json', '{"config":{"language":"en","keyterms":["Botter"]}}'], client);
+  assert.deepEqual(requests, [{ config: { language: 'en', keyterms: ['Botter'] } }]);
 });
 
 test('nested values, prototype keys and duplicate aliases cannot circumvent request-mode checks', async () => {

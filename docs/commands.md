@@ -64,18 +64,54 @@ Existing remote files use `--attachments` or `--attachments-file` with entries
 shaped as `{ "path": "/store/PATH_FROM_RESULT", "name": "notes.txt" }`.
 Downloads refuse overwrite unless `--overwrite` is explicit.
 
+## Search, skills, and reference files
+
+```sh
+botter search-native BOT --query "release checklist"
+botter search-native BOT --target files --query notes.txt
+botter skills BOT
+botter skill-create BOT review --file ./review.md --description "Release review"
+botter skill-update BOT review --file ./review-v2.md --expected-file ./review.md --expected-description "Release review"
+botter knowledge-upload BOT ./handbook.md
+botter knowledge-files BOT
+botter knowledge-download BOT REMOTE_PATH --out ./handbook-copy.md
+```
+
+Native search scopes results to one bot. Use the returned `nextBeforeSeq` as
+`--before` to read older message matches. File search matches shared filenames.
+Skills accept the complete skill text as a UTF-8 file. For conditional updates,
+supply both the current content and current description from `skills`.
+Knowledge files are persistent bot references up to 5 MiB. Download by the
+returned path and delete by filename. `knowledge-files` accepts the returned
+`nextPageToken` via `--page-token`.
+
+```sh
+botter routine-inventory
+botter routine-inventory BOT
+botter usage
+botter changelog --page-size 5
+```
+
+Account inventory includes accessible routines and explicitly reports
+unavailable bots. Selecting one temporal bot adds trigger and permission
+details. Usage reports the personal weekly limit breakdown in parts per
+million. The changelog accepts `--page-token` for the next page.
+
 ## Command families
 
 | Area | Commands |
 | --- | --- |
 | Authentication | `login`, `auth-status`, `auth-refresh`, `logout` |
 | Discovery | `list`, `capabilities`, `status` |
-| Conversations | `send`, `history`, `search`, `thread`, `watch`, `updates`, `send-status`, `stop` |
-| Files | `upload`, `download`, `artifacts`, `artifact-refs` |
+| Conversations | `send`, `history`, `search`, `search-native`, `thread`, `watch`, `updates`, `send-status`, `stop` |
+| Conversation files | `upload`, `download`, `artifacts`, `artifact-refs` |
+| Bot reference files | `knowledge-files`, `knowledge-upload`, `knowledge-download`, `knowledge-delete` |
+| Skills | `skills`, `skill-create`, `skill-update`, `skill-delete` |
 | Bots and preferences | `bot-create`, `bot-update`, `bot-delete`, `bot-main`, `mark-read`, `mark-unread`, `bot-state`, `settings`, `settings-update` |
 | Rooms and handoffs | `rooms`, `room-create`, `room-members`, `handoff` |
-| Routines and webhooks | `routines`, `routine-create`, `routine-enable`, `routine-disable`, `routine-delete`, `webhook-key`, `webhook-fire` |
+| Routines and webhooks | `routine-inventory`, `routines`, `routine-create`, `routine-enable`, `routine-disable`, `routine-delete`, `webhook-key`, `webhook-fire` |
 | Tools and gateway | `tools`, `tool-call`, `gateway-status`, `gateway-connect` |
+| Usage and releases | `usage`, `changelog` |
 | Native methods | `api`, `gateway-api` |
 
 Read topic help before using administration, routines, tools, or gateway

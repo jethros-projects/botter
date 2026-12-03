@@ -8,6 +8,7 @@ import { connect as connectHttp2, constants as http2Constants } from 'node:http2
 import { defaultAuthManager } from './auth.mjs';
 
 const ORIGIN = 'https://api2.cursor.sh';
+const DEFAULT_CLIENT_VERSION = '1.7.0';
 const SERVICES = new Set(['GrokBotService', 'DashboardService', 'AgentStoreService',
   'AiService', 'BackgroundComposerService', 'SandBoxService', 'AnalyticsService']);
 const MAX_FRAME = 16 * 1024 * 1024;
@@ -48,7 +49,7 @@ export function installedVersion() {
   try {
     return execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleShortVersionString',
       '/Applications/Grok Bot.app/Contents/Info.plist'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch { return '0.71.2'; }
+  } catch { return DEFAULT_CLIENT_VERSION; }
 }
 
 function frameLimit(value) {
@@ -280,7 +281,7 @@ export class GrokBotClient {
     this.fetch = fetchImpl;
     this.http2Connect = http2Connect;
     // Independent login must not need an installed app, even for version metadata.
-    this.version = version ?? '0.71.2';
+    this.version = version ?? DEFAULT_CLIENT_VERSION;
     this.baseUrl = ORIGIN;
   }
   async authSession(options = {}) {

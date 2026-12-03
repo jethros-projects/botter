@@ -40,4 +40,19 @@ await client.rpc('UnverifiedMethod', {});
 await client.download({ botId: 'bot', path: '/store/notes', output: './notes' });
 // @ts-expect-error A local output is required.
 await client.download({ botId: 'bot', path: '/store/notes' });
+const nativeSearch = await client.searchNative({ botId: 'bot', query: 'update', beforeSeq: '9007199254740999' });
+const matchedEntry: string | undefined = nativeSearch.messages[0]?.entryId;
+const skills = await client.listSkills({ botId: 'bot' });
+const skillContent: string | null | undefined = skills.skills[0]?.content;
+await client.updateSkill({ botId: 'bot', name: 'review', content: 'New steps', expectedContent: 'Old steps', expectedDescription: '' });
+const knowledgeFile = await client.uploadKnowledgeFile({ botId: 'bot', path: 'reference.txt' });
+const localCopy = await client.downloadKnowledgeFile({ botId: 'bot', path: knowledgeFile.path, output: 'copy.txt' });
+const inventory = await client.routineInventory();
+const usage = await client.getUsage();
+const changelog = await client.listChangelog({ pageSize: 2 });
+void [matchedEntry, skillContent, localCopy.output, inventory.routines[0]?.automationId, usage.weeklyLimit?.byBot, changelog.nextPageToken];
+// @ts-expect-error Native file search has no verified sequence cursor.
+await client.searchNative({ botId: 'bot', query: 'report.txt', target: 'files', beforeSeq: '10' });
+// @ts-expect-error Conditional skill updates require both expected fields.
+await client.updateSkill({ botId: 'bot', name: 'review', content: 'New steps', expectedContent: 'Old steps' });
 await client.close();

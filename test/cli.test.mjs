@@ -121,7 +121,7 @@ test('updates uses a native snapshot for its current generation', async () => {
 
 test('pruned commands and unverified variants reject before network or local input reads', async () => {
   const c = mock();
-  for (const name of ['threads', 'outline', 'resource', 'tasks', 'todos', 'subagents', 'skills', 'skill-add', 'skill-update', 'skill-remove',
+  for (const name of ['threads', 'outline', 'resource', 'tasks', 'todos', 'subagents', 'skill-add', 'skill-remove',
     'task-done', 'task-read', 'task-pin', 'task-unpin', 'task-dismiss', 'tasks-seen', 'room-add-people', 'room-remove-people', 'routine-update', 'routine-run']) {
     assert.equal(Object.hasOwn(specs, name), false);
     await assert.rejects(run([name], c), /Unknown command/);
@@ -133,7 +133,10 @@ test('pruned commands and unverified variants reject before network or local inp
     ['handoff', 'Alpha', 'Beta', '--text', 'x', '--reply-to', 'prior'],
     ['tools', '--server', 'other'], ['history', 'Alpha', '--generation', '3'], ['watch', 'Alpha', '--cursor-file', '/missing'],
     ['artifacts', 'Alpha', '--page-token', 'other'],
+    ['search-native', 'Alpha', '--query', 'find', '--continuation', 'unverified'],
   ]) await assert.rejects(run(args, c), /Unknown option/);
+  await assert.rejects(run(['skill-update', 'Alpha', 'review', '--file', '/missing', '--expected-file', '/missing'], c),
+    /--expected-file and --expected-description together/);
   await assert.rejects(run(['watch', 'all'], c), /one explicitly/);
   await assert.rejects(run(['routine-create', 'Alpha', '--spec', '/missing'], c), /--via-bot/);
   await assert.rejects(run(['upload', 'Alpha', '/missing', '--max-bytes', '5242881'], c), /5 MiB/);

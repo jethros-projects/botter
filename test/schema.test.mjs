@@ -7,12 +7,14 @@ const schema = getSchema();
 const native = (type, value) => validateApiRequest({ name: 'TestNativeValue', inputType: `google.protobuf.${type}` }, value);
 
 test('catalog preserves the complete audited protocol, including streaming and all references', () => {
-  assert.equal(listApiMethods().length, 472);
-  assert.equal(Object.keys(schema.messages).length, 2309);
-  assert.equal(Object.keys(schema.enums).length, 283);
+  assert.equal(schema.provenance.appVersion, '1.7.0');
+  assert.equal(listApiMethods().length, 835);
+  assert.equal(Object.keys(schema.messages).length, 3492);
+  assert.equal(Object.keys(schema.enums).length, 526);
   assert.deepEqual(Object.fromEntries(schema.services.map(service => [service.exportName, service.methods.length])), {
-    AgentStoreService: 6, AiService: 8, AnalyticsService: 8, BackgroundComposerService: 7,
-    DashboardService: 75, GrokBotService: 313, SandBoxService: 55,
+    AgentStoreService: 7, AiService: 8, AnalyticsService: 9, AppPublishService: 51,
+    BackgroundComposerService: 11, DashboardService: 104, GrokBotService: 585,
+    McpToolService: 2, SandBoxService: 55, UnifiedDashboardService: 3,
   });
   for (const method of listApiMethods()) {
     assert.ok(schema.messages[method.inputType]);

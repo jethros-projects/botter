@@ -1,62 +1,20 @@
 // Verified against Grok Bot 0.71.2's GrokBotService protocol and desktop uploader.
 // Signed storage requests deliberately bypass the authenticated RPC client.
-import { constants as fsConstants } from 'node:fs';
-import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { scanHistory } from './conversations.mjs';
+import {
+  CHUNK_BYTES, MIME_TYPES, boundedInteger, byteCount, downloadStore, ensureNotAborted, expired,
+  fail, fileMimeType, knowledgeStoragePath, publishDownload, put, readInput, rpcOptions, settings, writeBytes,
+} from './file-transfer.mjs';
 
-const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
-const HARD_MAX_BYTES = 512 * 1024 * 1024;
-const CHUNK_BYTES = 4 * 1024 * 1024; // The desktop's server-read limit.
 const BOX_MAX_BYTES = 25 * 1024 * 1024;
 const BOX_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 const UPLOAD_MODES = new Map([['USE_BOX', 1], ['SINGLE_PUT', 2], ['MULTIPART', 3]]);
 const READ_OUTCOMES = new Map([['STORE', 1], ['NOT_IN_STORE', 2], ['NO_STORAGE', 3]]);
 // Grok Bot 0.71.2's VIDEO_MIME_FROM_EXTENSION and attachment box budget.
 const VIDEO_EXTENSIONS = new Set(['.m4v', '.mov', '.mp4', '.ogv', '.webm']);
-const MIME_TYPES = new Map(Object.entries({
-  '.txt': 'text/plain', '.md': 'text/markdown', '.json': 'application/json',
-  '.csv': 'text/csv', '.pdf': 'application/pdf', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.html': 'text/html',
-  '.zip': 'application/zip', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4',
-}));
-
-function fail(code, message) {
-  const error = new Error(message);
-  error.name = 'AttachmentError';
-  error.code = code;
-  return error;
-}
-
-function boundedInteger(value, fallback, min, max, label) {
-  const n = value === undefined ? fallback : Number(value);
-  if (!Number.isSafeInteger(n) || n < min || n > max) {
-    throw fail('INVALID_OPTION', `${label} must be an integer between ${min} and ${max}.`);
-  }
-  return n;
-}
-
-function byteCount(value, label) {
-  if (typeof value !== 'number' && typeof value !== 'bigint' &&
-      !(typeof value === 'string' && /^\d+$/.test(value))) {
-    throw fail('INVALID_RESPONSE', `The server returned an invalid ${label}.`);
-  }
-  return boundedInteger(value, undefined, 0, Number.MAX_SAFE_INTEGER, label);
-}
-
-function ensureNotAborted(signal) { signal?.throwIfAborted(); }
-
-function settings(options) {
-  const maxBytes = boundedInteger(options.maxBytes, DEFAULT_MAX_BYTES, 0, HARD_MAX_BYTES, 'maxBytes');
-  const timeoutMs = boundedInteger(options.timeoutMs, 60000, 1, 120000, 'timeoutMs');
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  if (typeof fetchImpl !== 'function') throw fail('FETCH_UNAVAILABLE', 'Node.js 20 or newer is required.');
-  return { maxBytes, timeoutMs, fetchImpl, signal: options.signal };
-}
-
 async function context(client, query, options) {
   ensureNotAborted(options.signal);
   const bot = await client.resolveBot(query);
@@ -69,8 +27,6 @@ async function context(client, query, options) {
   }
   return { bot: bot.name ?? bot.agentId, agentId: bot.agentId, sessionId };
 }
-
-function rpcOptions(config) { return { signal: config.signal, timeoutMs: config.timeoutMs }; }
 
 function isEnum(value, name, number) {
   return value === number || typeof value === 'string' &&
@@ -120,101 +76,6 @@ function remotePath(value) {
     throw fail('INVALID_REMOTE_PATH', 'Attachment paths must be absolute and cannot traverse parent directories.');
   }
   return path.posix.normalize(parsed);
-}
-
-function signedUrl(value) {
-  let url;
-  try { url = new URL(value); } catch { throw fail('INVALID_STORAGE_URL', 'The server did not return a valid signed storage URL.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
-    throw fail('INVALID_STORAGE_URL', 'Signed storage URLs must use HTTPS without embedded credentials or fragments.');
-  }
-  return url.href;
-}
-
-function requestSignal(config) {
-  const timeout = AbortSignal.timeout(config.timeoutMs);
-  return config.signal ? AbortSignal.any([config.signal, timeout]) : timeout;
-}
-
-async function storageFetch(config, url, init) {
-  ensureNotAborted(config.signal);
-  const validatedUrl = signedUrl(url);
-  try {
-    return await config.fetchImpl(validatedUrl, {
-      ...init, credentials: 'omit', redirect: 'error', signal: requestSignal(config),
-    });
-  } catch {
-    ensureNotAborted(config.signal);
-    // Avoid exposing signed URL query credentials in low-level network errors.
-    throw fail('STORAGE_NETWORK_ERROR', 'The signed storage request failed or timed out. Retry the transfer.');
-  }
-}
-
-async function cancelBody(response) { try { await response?.body?.cancel(); } catch { /* Already consumed. */ } }
-
-function uploadHeaders(target, size) {
-  if (target?.headers !== undefined && (!target.headers || typeof target.headers !== 'object' || Array.isArray(target.headers))) {
-    throw fail('INVALID_RESPONSE', 'The server returned invalid signed upload headers.');
-  }
-  const headers = new Headers();
-  for (const [key, value] of Object.entries(target?.headers ?? {})) {
-    const lower = key.toLowerCase();
-    if (['authorization', 'proxy-authorization', 'cookie', 'host', 'connection', 'transfer-encoding'].includes(lower)) {
-      throw fail('UNSAFE_STORAGE_HEADER', 'The signed upload target requested a forbidden credential or transport header.');
-    }
-    if (typeof value !== 'string' || /[\r\n]/.test(value)) throw fail('INVALID_RESPONSE', 'Invalid signed upload header value.');
-    if (lower === 'content-length') {
-      if (value !== String(size)) throw fail('SIZE_MISMATCH', 'The signed upload target expects a different byte count.');
-    } else {
-      headers.set(key, value);
-    }
-  }
-  return headers;
-}
-
-function expired(value) {
-  return value !== undefined && byteCount(value, 'expiry') > 0 && Number(value) <= Date.now();
-}
-
-async function put(config, target, bytes) {
-  if (!target || expired(target.expiresAtMs)) {
-    throw fail('UPLOAD_EXPIRED', 'The signed upload target is missing or expired. Retry the upload.');
-  }
-  const response = await storageFetch(config, target.url, {
-    method: 'PUT', headers: uploadHeaders(target, bytes.length), body: bytes,
-  });
-  await cancelBody(response);
-  if (!response.ok) throw fail('STORAGE_HTTP_ERROR', `Signed upload returned HTTP ${response.status}. Retry the upload.`);
-}
-
-async function readInput(filePath, maxBytes, signal) {
-  ensureNotAborted(signal);
-  if (typeof filePath !== 'string' || !filePath || filePath.includes('\0')) throw fail('INVALID_FILE', 'Specify a local file path.');
-  const fileName = path.basename(filePath);
-  if (!fileName || fileName.length > 255 || /[\\/\0\r\n]/.test(fileName)) throw fail('INVALID_FILE', 'Attachment file names must be 1–255 characters without separators.');
-  let handle;
-  try {
-    handle = await fs.open(filePath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
-    const before = await handle.stat();
-    if (!before.isFile()) throw fail('INVALID_FILE', 'Only regular files can be uploaded.');
-    if (before.size > maxBytes) throw fail('FILE_TOO_LARGE', `The file exceeds maxBytes (${maxBytes}).`);
-    const bytes = Buffer.alloc(byteCount(before.size, 'file size'));
-    let offset = 0;
-    while (offset < bytes.length) {
-      ensureNotAborted(signal);
-      const { bytesRead } = await handle.read(bytes, offset, Math.min(CHUNK_BYTES, bytes.length - offset), offset);
-      if (!bytesRead) throw fail('FILE_CHANGED', 'The local file changed while being read. Retry with a stable file.');
-      offset += bytesRead;
-    }
-    const after = await handle.stat();
-    if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) {
-      throw fail('FILE_CHANGED', 'The local file changed while being read. Retry with a stable file.');
-    }
-    return { fileName, bytes };
-  } catch (error) {
-    if (error.code === 'ELOOP') throw fail('INVALID_FILE', 'Upload a regular file, not a symbolic link.');
-    throw error;
-  } finally { await handle?.close(); }
 }
 
 function gatewayResponse(value) {
@@ -288,10 +149,7 @@ export async function uploadAttachment(client, botQuery, filePath, options = {})
     throw fail('INVALID_OPTION', 'gatewayClient must be an existing authorized gateway adapter.');
   }
   const { fileName, bytes } = await readInput(filePath, config.maxBytes, config.signal);
-  const mimeType = options.mimeType ?? MIME_TYPES.get(path.extname(fileName).toLowerCase()) ?? 'application/octet-stream';
-  if (typeof mimeType !== 'string' || !/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/.test(mimeType)) {
-    throw fail('INVALID_OPTION', 'mimeType must be a MIME type without parameters.');
-  }
+  const mimeType = fileMimeType(fileName, options.mimeType);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const ctx = await context(client, botQuery, options);
   let uploadToken;
@@ -373,15 +231,6 @@ export async function uploadAttachment(client, botQuery, filePath, options = {})
   }
 }
 
-async function writeBytes(handle, bytes) {
-  let offset = 0;
-  while (offset < bytes.length) {
-    const { bytesWritten } = await handle.write(bytes, offset, bytes.length - offset);
-    if (!bytesWritten) throw fail('WRITE_FAILED', 'The destination stopped accepting bytes.');
-    offset += bytesWritten;
-  }
-}
-
 function decodeBytes(data, requested) {
   if (data === undefined || data === '') return Buffer.alloc(0);
   if (data instanceof Uint8Array) {
@@ -395,37 +244,6 @@ function decodeBytes(data, requested) {
   const bytes = Buffer.from(data, 'base64');
   if (bytes.length > requested || bytes.toString('base64') !== data) throw fail('INVALID_RESPONSE', 'The attachment chunk has invalid base64 encoding.');
   return bytes;
-}
-
-async function downloadStore(config, read, handle, digest) {
-  const totalSize = byteCount(read.sizeBytes ?? 0, 'attachment size');
-  if (totalSize > config.maxBytes) throw fail('FILE_TOO_LARGE', `The attachment exceeds maxBytes (${config.maxBytes}).`);
-  if (expired(read.expiresAtMs)) throw fail('DOWNLOAD_EXPIRED', 'The signed attachment URL expired. Retry the download.');
-  const response = await storageFetch(config, read.url, { method: 'GET', headers: {} });
-  if (response.status !== 200) {
-    await cancelBody(response);
-    throw fail('STORAGE_HTTP_ERROR', `Signed download returned HTTP ${response.status}. Retry the download.`);
-  }
-  const declared = response.headers.get('content-length');
-  if (declared !== null && byteCount(declared, 'Content-Length') !== totalSize) {
-    await cancelBody(response);
-    throw fail('SIZE_MISMATCH', 'Storage Content-Length differs from the resolved attachment size.');
-  }
-  let received = 0;
-  try {
-    if (response.body) {
-      for await (const chunk of response.body) {
-        ensureNotAborted(config.signal);
-        const bytes = Buffer.from(chunk);
-        received += bytes.length;
-        if (received > totalSize || received > config.maxBytes) throw fail('SIZE_MISMATCH', 'The signed download exceeded its declared size.');
-        digest.update(bytes);
-        await writeBytes(handle, bytes);
-      }
-    }
-  } catch (error) { await cancelBody(response); throw error; }
-  if (received !== totalSize) throw fail('SIZE_MISMATCH', 'The signed download ended before the declared byte count.');
-  return { sizeBytes: received, contentType: read.contentType || 'application/octet-stream', via: 'store' };
 }
 
 async function downloadChunks(client, config, ctx, attachmentPath, handle, digest) {
@@ -462,17 +280,7 @@ export async function downloadAttachment(client, botQuery, attachmentPath, desti
   const allowedReadOutcomes = allowedAttachmentReadOutcomes(options.allowedReadOutcomes);
   const ctx = await context(client, botQuery, options);
   const normalizedPath = remotePath(attachmentPath);
-  if (typeof destination !== 'string' || !destination || destination.includes('\0')) throw fail('INVALID_DESTINATION', 'Specify a local destination file.');
-  const target = path.resolve(destination);
-  let existing;
-  try { existing = await fs.lstat(target); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  if (existing && (!options.overwrite || !existing.isFile())) {
-    throw fail('DESTINATION_EXISTS', 'The destination exists. Choose another path or explicitly set overwrite:true for a regular file.');
-  }
-  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.grok-${randomUUID()}.partial`);
-  let handle;
-  try {
-    handle = await fs.open(temporary, 'wx', 0o600);
+  const result = await publishDownload(config, destination, options.overwrite, async (handle, digest) => {
     const resolved = await client.rpc('ResolveGrokBotAttachmentReads', {
       agentId: ctx.agentId, sessionId: ctx.sessionId, paths: [normalizedPath],
     }, rpcOptions(config));
@@ -483,28 +291,14 @@ export async function downloadAttachment(client, botQuery, attachmentPath, desti
     if (allowedReadOutcomes && selectedOutcome && !allowedReadOutcomes.has(selectedOutcome)) {
       throw fail('READ_OUTCOME_NOT_ALLOWED', `The server selected ${selectedOutcome}, which is outside allowedReadOutcomes (${[...allowedReadOutcomes].join(', ')}). No attachment bytes were downloaded.`);
     }
-    const digest = createHash('sha256');
     let metadata;
     if (isEnum(read.outcome, 'STORE', 1)) metadata = await downloadStore(config, read, handle, digest);
     else if (isEnum(read.outcome, 'NOT_IN_STORE', 2) || isEnum(read.outcome, 'NO_STORAGE', 3)) {
       metadata = await downloadChunks(client, config, ctx, normalizedPath, handle, digest);
     } else throw fail('UNSUPPORTED_READ_OUTCOME', 'The server returned an unsupported attachment read outcome.');
-    ensureNotAborted(config.signal);
-    await handle.sync();
-    ensureNotAborted(config.signal);
-    await handle.close();
-    handle = undefined;
-    ensureNotAborted(config.signal);
-    if (options.overwrite) await fs.rename(temporary, target);
-    else await fs.link(temporary, target); // Atomic no-clobber even if a file appeared during the download.
-    return { ...ctx, remotePath: normalizedPath, destination: target, ...metadata, sha256: digest.digest('hex') };
-  } catch (error) {
-    if (error.code === 'EEXIST') throw fail('DESTINATION_EXISTS', 'The destination appeared during download; it was not overwritten.');
-    throw error;
-  } finally {
-    await handle?.close();
-    await fs.rm(temporary, { force: true });
-  }
+    return metadata;
+  });
+  return { ...ctx, remotePath: normalizedPath, destination: result.output, ...result.metadata, sha256: result.sha256 };
 }
 
 /** List the protocol's agent files, not every file on its computer. Pagination is
@@ -540,7 +334,9 @@ export async function listArtifacts(client, botQuery, options = {}) {
     response = result;
     if (files.length + (result.files?.length ?? 0) > 10000) throw fail('FILE_LIST_TOO_LARGE', 'Agent file listing exceeds the 10,000-file cap; request individual pages.');
     for (const file of result.files ?? []) {
-      files.push({ ...file, path: remotePath(file.path), sizeBytes: byteCount(file.sizeBytes ?? 0, 'file size') });
+      const filePath = typeof file.path === 'string' && (file.path.startsWith('/') || file.path.startsWith('file:'))
+        ? remotePath(file.path) : knowledgeStoragePath(file.path);
+      files.push({ ...file, path: filePath, sizeBytes: byteCount(file.sizeBytes ?? 0, 'file size') });
     }
     totalBytes = byteCount(result.totalBytes ?? 0, 'total file size');
     canEdit = result.canEdit === true;
