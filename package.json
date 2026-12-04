@@ -1,6 +1,6 @@
 {
   "name": "@jethros-projects/botter",
-  "version": "0.8.1-next.1",
+  "version": "0.8.1-next.2",
   "type": "module",
   "description": "A typed SDK and focused CLI for Grok Bot",
   "engines": {

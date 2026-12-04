@@ -8,7 +8,9 @@ This is an operating runbook. For application types and examples, use the [SDK g
 
 ## Authenticate and discover
 
-Install `@jethros-projects/botter@next` as described in the [README](../README.md).
+Use `node bin/botter.mjs` from the repository root to exercise this checkout.
+For an installed release, follow the [README](../README.md) and check
+`botter help COMMAND` for the available commands.
 A host/user must complete browser sign-in with `botter login`, or supply the
 SDK's `tokenProvider`/`authManager`. The native service uses the official Cursor
 login flow. Construction never starts login. Use the [CLI reference](commands.md)
@@ -40,7 +42,18 @@ botter search BOT --query "release checklist" --pages 2 --page-size 50 --limit 1
 botter status BOT
 ```
 
-`search` reports whether its history scan is complete. A bounded scan with no matches does not establish that the full conversation has none. Keep transcript sequence cursors as decimal strings.
+`search` scans history and reports the coverage of that scan. For native
+message or filename search scoped to one bot, use:
+
+```sh
+botter search-native BOT --query "release checklist" --limit 10
+botter search-native BOT --target files --query notes.txt
+```
+
+For older message matches, pass the result’s `nextBeforeSeq` to `--before` as
+a decimal string. A search page can reach its requested limit even when the
+provider sets `complete`. Files use filename matching and have no sequence
+cursor.
 
 To send text, provide exactly one of `--text` and `--file`:
 
@@ -74,6 +87,65 @@ botter download BOT /store/PATH_FROM_RESULT --out ./result.txt
 Use remote paths returned by upload or observed artifact references; artifact discovery is not a computer filesystem inventory. Existing remote references use `--attachments '[{"path":"/store/PATH_FROM_RESULT","name":"notes.txt"}]'`. An empty text value (`--text ""`) is allowed when attachments are present.
 
 Verified transfers are limited to **5 MiB**, `SINGLE_PUT` uploads, and store downloads. Other storage modes fail explicitly. Downloads refuse an existing destination unless `--overwrite` is supplied. SDK equivalents are `upload({ botId, path })` and `download({ botId, path, output })`.
+
+## Manage skills and reference files
+
+Save a complete UTF-8 skill as `review.md` before running the create example.
+
+```markdown
+---
+name: review
+description: Review checklist
+---
+
+When asked to review a release checklist, list unresolved items and their
+owners. Flag missing evidence and leave release actions to the user.
+```
+
+```sh
+botter skill-create BOT review --file ./review.md --description "Review checklist"
+botter skills BOT
+```
+
+Before editing, save the current skill’s `content` to `./review-current.md`
+and prepare the replacement as `./review-v2.md`. Use the exact description
+returned by `skills`.
+
+```sh
+botter skill-update BOT review --file ./review-v2.md --expected-file ./review-current.md --expected-description "Review checklist"
+```
+
+The two expected values let the service reject a stale edit. After a successful
+write, read the skill again. Delete a named skill with `skill-delete BOT NAME`
+and confirm its absence in `skills`.
+
+Persistent knowledge files belong to the bot’s reference library. Supply your
+own `./handbook.md` for this example:
+
+```sh
+botter knowledge-upload BOT ./handbook.md
+botter knowledge-files BOT
+botter knowledge-download BOT REMOTE_PATH --out ./handbook-copy.md
+```
+
+Use the exact returned `path` for a download and `name` for
+`knowledge-delete BOT NAME`. Use `nextPageToken` for `--page-token` when
+listing files. For the matching SDK methods, see the [SDK guide](SDK.md).
+
+## Inspect routines, usage, and releases
+
+```sh
+botter routine-inventory
+botter routine-inventory BOT
+botter usage
+botter changelog --page-size 5
+```
+
+The account inventory reports unavailable bots explicitly. A per-bot read
+adds trigger descriptions and available actions for temporal bots. Routine
+enable, disable, and delete commands use the local `routineId` from a verified
+catalog row. Use `nextPageToken` with `changelog --page-token TOKEN` to continue
+the releases feed. Weekly usage values are expressed in parts per million.
 
 ## Interpret results and recover
 

@@ -30,6 +30,8 @@ botter --help
 
 For an application, run `npm install @jethros-projects/botter@next --ignore-scripts`. The package is `@jethros-projects/botter`; the command is `botter`. TypeScript declarations are included. No build step.
 
+To try the current checkout, run `node bin/botter.mjs help --all` from the repo root. The npm preview and the source checkout can expose different commands between releases.
+
 ### Start a conversation
 
 ```sh
@@ -63,30 +65,32 @@ try {
 }
 ```
 
-The root SDK covers bot discovery, messages, history, search, watching, uploads, downloads, and artifacts. It provides typed inputs, cancellation, bounded subscriptions, and structured errors. Keep it in a trusted Node host or backend for desktop, browser, and mobile clients. See the [SDK guide](https://github.com/jethros-projects/botter/blob/main/docs/SDK.md) for streaming and credential ownership.
+The root SDK covers conversations, native search, bot skills, persistent reference files, routine inventory, personal weekly usage, and changelog pagination. It provides typed inputs, cancellation, bounded subscriptions, and structured errors. Keep it in a trusted Node host or backend for desktop, browser, and mobile clients. See the [SDK guide](https://github.com/jethros-projects/botter/blob/main/docs/SDK.md) for streaming and credential ownership.
 
 ### Messages, files, and automation
 
 ```sh
 botter send BOT --text "Suggest three next steps from these notes." --attach ./notes.txt --wait 30
 botter watch BOT --duration 30
-botter search BOT --query "next steps" --pages 2 --limit 10
-botter artifacts BOT --pages 2
+botter search-native BOT --query "next steps"
+botter skills BOT
+botter knowledge-files BOT
+botter routine-inventory
 ```
 
 Supply your own `./notes.txt` before running the attachment example. Transfers support files up to **5 MiB**, using single-PUT uploads and verified store downloads. Sends return acceptance by default; a correlated reply can be a progress update. Writes are never automatically retried.
 
-Bot administration, bot rooms, handoffs, routines, connected tools, and native audio have specialist commands or advanced APIs. Start with `botter help --all`, `botter api --help`, or `botter gateway-api --help`. The [support manifest](https://github.com/jethros-projects/botter/blob/main/schema/verified-support.json) defines the executable scope; reference schemas contain additional interfaces that are unavailable through managed operations.
+Botter also manages reusable skills and persistent bot reference files. Bot administration, rooms, handoffs, routines, connected tools, and native audio have specialist commands or advanced APIs. Start with `botter help --all`, `botter api --help`, or `botter gateway-api --help`. The [support manifest](https://github.com/jethros-projects/botter/blob/main/schema/verified-support.json) defines the executable scope; reference schemas contain additional interfaces that are unavailable through managed operations.
 
 ### For agents
 
-Use `botter --help` to discover commands and `botter help COMMAND` for exact arguments. Commands return JSON; watches and API streams return NDJSON. Discover target IDs, bound watches with `--duration`, and keep the message ID when reconciling an uncertain send. The [agent runbook](https://github.com/jethros-projects/botter/blob/main/docs/agents.md) covers file handling, exit codes, and recovery. Repository agents should start with [AGENTS.md](https://github.com/jethros-projects/botter/blob/main/AGENTS.md).
+Use `botter --help` to discover commands and `botter help COMMAND` for exact arguments. Commands return JSON; watches and API streams return NDJSON. Discover target IDs, bound watches with `--duration`, and keep the message ID when reconciling an uncertain send. The [agent runbook](https://github.com/jethros-projects/botter/blob/main/docs/agents.md) covers search, skills, file handling, routine inventory, and recovery. This checkout also includes a [Botter skill for Codex](https://github.com/jethros-projects/botter/blob/main/.agents/skills/botter/SKILL.md). For contributor guidance, see [AGENTS.md](https://github.com/jethros-projects/botter/blob/main/AGENTS.md).
 
 ### Access and status
 
 Botter is an **independent, unofficial project** using native Grok Bot interfaces. It is not affiliated with or endorsed by the service providers. Access depends on your account and the upstream service; signing in does not establish that every operation is available.
 
-The `next` channel is a public preview. A prior packed 0.8.1 build passed real-account SDK and CLI checks for messaging, history, search, watching, and file transfers. That evidence applies to the tested build and request forms; it does not certify every advanced operation or the current preview archive. See [API coverage](https://github.com/jethros-projects/botter/blob/main/API-COVERAGE.md), [live verification](https://github.com/jethros-projects/botter/blob/main/docs/live-verification.md), and the [release guide](https://github.com/jethros-projects/botter/blob/main/docs/releasing.md).
+The `next` channel is a public preview. The live verification record identifies the exact packages and workflows exercised against a real account, including a December 3 run through the SDK and installed CLI. See [API coverage](https://github.com/jethros-projects/botter/blob/main/API-COVERAGE.md), [live verification](https://github.com/jethros-projects/botter/blob/main/docs/live-verification.md), and the [release guide](https://github.com/jethros-projects/botter/blob/main/docs/releasing.md).
 
 ### Documentation
 

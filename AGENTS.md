@@ -1,7 +1,8 @@
 # Contributor guide
 
 Keep Botter small, typed, and easy to follow. This file guides work on the
-repository. For an agent using Botter, read [the agent runbook](docs/agents.md).
+repository. For operating Botter, use the [repo skill](https://github.com/jethros-projects/botter/blob/main/.agents/skills/botter/SKILL.md)
+and the [agent runbook](docs/agents.md).
 
 ## Start here
 

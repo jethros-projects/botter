@@ -45,6 +45,11 @@ Sends use verified temporal bots. Other or unknown runtimes fail with `UNSUPPORT
 | `upload({ botId, path, ... }, options?)` | A verified single-PUT attachment receipt |
 | `download({ botId, path, output, ... }, options?)` | A local file receipt with `output`; refuses overwrite by default |
 | `artifacts({ botId, ... }, options?)` | File references observed in the persisted conversation |
+| `searchNative({ botId, query, target?, beforeSeq? }, options?)` | Native message or file search for one bot |
+| `listSkills`, `createSkill`, `updateSkill`, `deleteSkill` | Read and manage bot skills |
+| `listKnowledgeFiles`, `uploadKnowledgeFile`, `downloadKnowledgeFile`, `deleteKnowledgeFile` | Manage persistent bot reference files |
+| `routineInventory({ botId?, timeZone? }, options?)` | Account routine inventory or one bot’s trigger and permission details |
+| `getUsage(options?)`, `listChangelog(input?, options?)` | Personal weekly usage and paginated vendor release notes |
 | `auth.status(options?)`, `auth.refresh(options?)`, `auth.logout(options?)` | Explicit authentication lifecycle, with metadata-only results |
 | `capabilities()` | Offline support and file-transfer restrictions |
 | `close()` | Idempotent cleanup of this client's pending work and subscriptions |
@@ -126,6 +131,31 @@ if (page.nextBeforeSeq !== null) {
 `seq`, `updatedSeq`, and sequence cursors are decimal strings so uint64 precision is preserved. Keep the returned `generation` with a cursor. Normalized messages expose `id`, `text`, `role`, `replyToMessageId`, `createdAt`, and `streaming`; absent identity, role, reply, and time information is `null`. `createdAt` is an ISO timestamp; `streaming` describes the native message's visible streaming state. `entry` preserves structured native content. `entries` retains the original decoded transcript rows for advanced consumers.
 
 Search scans a bounded number of history pages. `complete: false` describes an incomplete scan, while `matchesTruncated` describes the result limit. Neither means that the missing history contains no matches. Artifact discovery has separate `complete` and `inspectionComplete` fields; references are evidence from the conversation, not a filesystem inventory or proof that a file still exists.
+
+## Work with bot knowledge
+
+Use the native search result’s `nextBeforeSeq` as `beforeSeq` to read older
+message matches. Search by filename with `target: 'files'`. For a conditional
+skill update, pass both `expectedContent` and `expectedDescription` read from
+`listSkills`.
+
+```ts
+const file = await client.uploadKnowledgeFile({ botId: 'BOT_ID', path: './handbook.md' });
+await client.downloadKnowledgeFile({
+  botId: 'BOT_ID',
+  path: file.path,
+  output: './handbook-copy.md',
+});
+const { skills } = await client.listSkills({ botId: 'BOT_ID' });
+```
+
+Reference file transfers are limited to 5 MiB. Use the returned path for
+downloads and the returned name for deletion. Downloads refuse overwrite
+unless you supply `overwrite: true`.
+
+The default backend client version is 1.7.0. The existing `version` option
+can override it when testing compatibility. `capabilities().clientVersion`
+reports the version used by Botter’s built-in transport.
 
 ## Follow changes and cancel cleanly
 
