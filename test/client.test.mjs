@@ -33,6 +33,19 @@ test('RPC is fixed to known origin and never retries writes', async () => {
   await assert.rejects(c.rpc('../../steal', {}), /Invalid/);
   assert.equal(attempts, 1);
 });
+test('backend calls use the audited desktop client version unless overridden', async () => {
+  const headers = [];
+  const fetchImpl = async (_url, request) => {
+    headers.push(request.headers['x-cursor-client-version']);
+    return Response.json({});
+  };
+  for (const version of [undefined, 'test-client']) {
+    const client = new GrokBotClient({ version, tokenProvider: () => 'fixture', fetchImpl });
+    await client.rpc('ListGrokBotAgents', {});
+  }
+  assert.deepEqual(headers, ['1.7.0', 'test-client']);
+});
+
 test('bot ambiguity is explicit', async () => {
   const c = new GrokBotClient({ version: 'test' });
   c.listBots = async () => [{ name: 'Same', agentId: 'a' }, { name: 'same', agentId: 'b' }];

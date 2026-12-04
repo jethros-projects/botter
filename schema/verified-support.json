@@ -20,7 +20,26 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "AiService",
-      "method": "AvailableModels"
+      "method": "AvailableModels",
+      "allowedRequestFields": [
+        "isNightly",
+        "includeLongContextModels",
+        "excludeMaxNamedModels",
+        "additionalModelNames",
+        "useModelParameters",
+        "includeHiddenModels",
+        "doNotUseMarkdown",
+        "variantsWillBeShownInExplodedList",
+        "forAutomations",
+        "scope",
+        "useReactModelPicker",
+        "useCloudAgentEffortModes",
+        "useParameterizedAutomationsModels",
+        "adminSettingsGroupPublicId",
+        "expectedScope",
+        "clientLlmGatewayCredential",
+        "refreshLlmGatewayModels"
+      ]
     },
     {
       "id": "aiserver.v1.AiService/StreamStt",
@@ -37,7 +56,13 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "AiService",
-      "method": "StreamStt"
+      "method": "StreamStt",
+      "allowedRequestObjectFields": {
+        "config": [
+          "language",
+          "keyterms"
+        ]
+      }
     },
     {
       "id": "aiserver.v1.AiService/TextToSpeech",
@@ -149,7 +174,11 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "GetCurrentPeriodUsage"
+      "method": "GetCurrentPeriodUsage",
+      "allowedRequestFields": [
+        "teamId",
+        "includePooledUsage"
+      ]
     },
     {
       "id": "aiserver.v1.DashboardService/GetEffectiveUserPlugins",
@@ -167,7 +196,12 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "GetEffectiveUserPlugins"
+      "method": "GetEffectiveUserPlugins",
+      "allowedRequestFields": [
+        "useReplica",
+        "teamId",
+        "excludeConfiguredVariables"
+      ]
     },
     {
       "id": "aiserver.v1.DashboardService/GetHardLimit",
@@ -203,7 +237,8 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "GetManagedSkills"
+      "method": "GetManagedSkills",
+      "allowedRequestFields": []
     },
     {
       "id": "aiserver.v1.DashboardService/GetMe",
@@ -221,7 +256,12 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "GetMe"
+      "method": "GetMe",
+      "allowedRequestFields": [
+        "teamId",
+        "sourceSiteHostname",
+        "includeMobileAppStatus"
+      ]
     },
     {
       "id": "aiserver.v1.DashboardService/GetMonthlyBillingCycle",
@@ -311,7 +351,12 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "GetUserPrepaidBilling"
+      "method": "GetUserPrepaidBilling",
+      "allowedRequestFields": [
+        "limit",
+        "xaiTeamId",
+        "skipBalanceCache"
+      ]
     },
     {
       "id": "aiserver.v1.DashboardService/GetUserPrivacyMode",
@@ -347,7 +392,17 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "ListMarketplacePlugins"
+      "method": "ListMarketplacePlugins",
+      "allowedRequestFields": [
+        "search",
+        "tags",
+        "pageSize",
+        "pageToken",
+        "marketplaceId",
+        "publisherId",
+        "skipTeamAdminFilter",
+        "excludeCloudAgentPlugins"
+      ]
     },
     {
       "id": "aiserver.v1.DashboardService/ListMarketplaces",
@@ -401,7 +456,12 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "DashboardService",
-      "method": "ListSandMcpTools"
+      "method": "ListSandMcpTools",
+      "allowedRequestFields": [
+        "serverIdentifiers",
+        "mcpConfigJson",
+        "grokBotPluginScope"
+      ]
     },
     {
       "id": "aiserver.v1.GrokBotService/BeginGrokBotAttachmentUpload",
@@ -611,7 +671,11 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
-      "method": "GetGrokBotAgentAccess"
+      "method": "GetGrokBotAgentAccess",
+      "allowedRequestFields": [
+        "agentId",
+        "listsCrossTierPrincipals"
+      ]
     },
     {
       "id": "aiserver.v1.GrokBotService/GetGrokBotRuntimeCapabilities",
@@ -647,7 +711,12 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
-      "method": "GetGrokBotSendStatus"
+      "method": "GetGrokBotSendStatus",
+      "allowedRequestFields": [
+        "agentId",
+        "messageId",
+        "sessionId"
+      ]
     },
     {
       "id": "aiserver.v1.GrokBotService/GetGrokBotTemplateExportPolicy",
@@ -701,7 +770,8 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
-      "method": "GetGrokBotTermsSeen"
+      "method": "GetGrokBotTermsSeen",
+      "allowedRequestFields": []
     },
     {
       "id": "aiserver.v1.GrokBotService/GetGrokBotUserMcpSettings",
@@ -737,7 +807,8 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
-      "method": "GetGrokBotUserRuntimeSettings"
+      "method": "GetGrokBotUserRuntimeSettings",
+      "allowedRequestFields": []
     },
     {
       "id": "aiserver.v1.GrokBotService/GetPublicGrokBotMarketplaceListing",
@@ -897,7 +968,8 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
-      "method": "ListGrokBotEmailInboxes"
+      "method": "ListGrokBotEmailInboxes",
+      "allowedRequestFields": []
     },
     {
       "id": "aiserver.v1.GrokBotService/ListGrokBotTranscriptEntries",
@@ -915,7 +987,15 @@
       "decision": "retain_restricted",
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
-      "method": "ListGrokBotTranscriptEntries"
+      "method": "ListGrokBotTranscriptEntries",
+      "allowedRequestFields": [
+        "agentId",
+        "generation",
+        "beforeSeq",
+        "limit",
+        "sessionId",
+        "unreadBoundaryMs"
+      ]
     },
     {
       "id": "aiserver.v1.GrokBotService/ListGrokBotUserComputers",

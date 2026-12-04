@@ -182,6 +182,22 @@ test('request-mode constraints compare canonical aliases and preserve permitted 
   assert.deepEqual(actual, { supportsMultipart: false, supportsStoreAttachmentRefs: true, sizeBytes: '5242880' });
 });
 
+test('new desktop schema fields remain reference-only for existing CLI operations', async () => {
+  const forbidden = new Proxy({}, { get() { assert.fail('Unverified request fields must fail before client access.'); } });
+  await assert.rejects(runApiCli(['api', 'AiService.AvailableModels', '--json', '{"includeCloudAgentDefaultModel":true}'], forbidden),
+    { code: 'request_not_live_verified' });
+  await assert.rejects(runApiCli(['api', 'AiService.AvailableModels', '--json', '{"byokEnabled":true}'], forbidden),
+    /unknown field/);
+  for (const config of [{ sample_rate_hz: 16000 }, { diarize: false }]) {
+    await assert.rejects(runApiCli(['api', 'AiService.StreamStt', '--json', JSON.stringify({ config })], forbidden),
+      { code: 'request_not_live_verified' });
+  }
+  const requests = [];
+  const client = { async *duplex(_name, source) { for await (const request of source) requests.push(request); } };
+  await runApiCli(['api', 'AiService.StreamStt', '--json', '{"config":{"language":"en","keyterms":["Botter"]}}'], client);
+  assert.deepEqual(requests, [{ config: { language: 'en', keyterms: ['Botter'] } }]);
+});
+
 test('nested values, prototype keys and duplicate aliases cannot circumvent request-mode checks', async () => {
   const forbidden = new Proxy({}, { get() { assert.fail('Malformed nested requests must fail before client access.'); } });
   for (const [method, json] of [

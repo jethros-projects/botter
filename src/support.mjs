@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { listApiMethods, resolveApiMethod } from './schema.mjs';
+import { getSchema, listApiMethods, resolveApiMethod } from './schema.mjs';
 import { getGatewayMethodSchema } from './gateway.mjs';
 
 const freeze = value => {
@@ -37,6 +37,15 @@ function support() {
       if (entry[option] !== undefined && (!Array.isArray(entry[option])
         || entry[option].some(field => !fields.has(field)) || new Set(entry[option]).size !== entry[option].length))
         throw new Error(`Invalid ${option} in support manifest.`);
+    }
+    if (entry.allowedRequestObjectFields !== undefined) {
+      const objects = entry.allowedRequestObjectFields;
+      if (!objects || typeof objects !== 'object' || Array.isArray(objects) || Object.entries(objects).some(([name, allowed]) => {
+        const field = method.inputFields.find(value => value.jsonName === name && value.kind === 'message' && !value.repeated);
+        const nested = field && getSchema().messages[field.type]?.fields;
+        return !nested || !Array.isArray(allowed) || new Set(allowed).size !== allowed.length
+          || allowed.some(key => !nested.some(child => child.jsonName === key));
+      })) throw new Error('Invalid allowedRequestObjectFields in support manifest.');
     }
     if (entry.allowedFieldValues !== undefined && (!entry.allowedFieldValues || typeof entry.allowedFieldValues !== 'object'
       || Array.isArray(entry.allowedFieldValues) || Object.entries(entry.allowedFieldValues).some(([field, values]) =>
@@ -106,6 +115,9 @@ export function assertApiRequestSupported(method, input) {
   };
   if (verification.allowedRequestFields) {
     for (const field of Object.keys(input)) if (!verification.allowedRequestFields.includes(field)) reject(`field ${field} is not enabled.`);
+  }
+  for (const [name, allowed] of Object.entries(verification.allowedRequestObjectFields ?? {})) {
+    for (const key of Object.keys(input[name] ?? {})) if (!allowed.includes(key)) reject(`field ${name}.${key} is not enabled.`);
   }
   for (const field of verification.requiredRequestFields ?? []) {
     if (!Object.hasOwn(input, field) || input[field] === null) reject(`field ${field} is required.`);
