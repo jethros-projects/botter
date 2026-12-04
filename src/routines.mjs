@@ -93,28 +93,39 @@ async function listForBot(client, bot, options) {
  * Unavailable groups are represented explicitly so they are never silently lost.
  */
 export async function listRoutines(client, options = {}) {
-  callOptions(options);
+  const request = callOptions(options);
   if (options.bot !== undefined) return listForBot(client, await resolve(client, options.bot), options);
-  const bots = await client.listBots();
+  const bots = await client.listBots(request);
+  if (!bots.length) return [];
   const byId = new Map(bots.map(bot => [bot.agentId, bot]));
   const response = await client.rpc('ListGrokBotAccountAutomations', {
     agentIds: [...byId.keys()], ...zoneBody(options),
-  }, callOptions(options));
+  }, request);
   if (!Array.isArray(response.agents)) throw protocolError('Account routine response is missing its agents array.');
   const routines = [];
+  const seen = new Set();
   for (const group of response.agents) {
     if (!group || typeof group.agentId !== 'string' || !byId.has(group.agentId)) {
       throw protocolError('Account routine response contains an unknown bot.');
     }
+    if (seen.has(group.agentId)) throw protocolError('Account routine response contains a duplicate bot.');
+    seen.add(group.agentId);
     const bot = byId.get(group.agentId);
     const rows = group.automations ?? [];
     if (!Array.isArray(rows) || (group.unavailable || group.readIndividually) && rows.length
       || group.unavailable && group.readIndividually) {
       throw protocolError('Account routine response contains contradictory availability flags.');
     }
-    if (group.unavailable) routines.push({ agentId: bot.agentId, botName: bot.name ?? '', unavailable: true });
+    const needsGateway = options.reportUnavailable === true && group.readIndividually
+      && bot.harness !== 'temporal' && !options.gatewayClient;
+    if (group.unavailable || needsGateway) routines.push({ agentId: bot.agentId, botName: bot.name ?? '', unavailable: true });
     else if (group.readIndividually) routines.push(...await listForBot(client, bot, options));
     else routines.push(...decodeRows(rows, bot));
+  }
+  if (options.reportUnavailable === true) {
+    for (const bot of bots) if (!seen.has(bot.agentId)) {
+      routines.push({ agentId: bot.agentId, botName: bot.name ?? '', unavailable: true });
+    }
   }
   return routines;
 }

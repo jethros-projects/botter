@@ -204,6 +204,25 @@
       ]
     },
     {
+      "id": "aiserver.v1.DashboardService/GetGrokBotUsageBreakdown",
+      "name": "GetGrokBotUsageBreakdown",
+      "evidence": "local-audit/2026-12-03#bot-usage-breakdown",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#bot-usage-breakdown"
+      ],
+      "scope": "Returned two nonnegative numerical personal weekly-usage buckets.",
+      "restrictions": [
+        "Personal usage only. Team usage is reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "DashboardService",
+      "method": "GetGrokBotUsageBreakdown",
+      "allowedRequestFields": []
+    },
+    {
       "id": "aiserver.v1.DashboardService/GetHardLimit",
       "name": "GetHardLimit",
       "evidence": "historical-audit/21",
@@ -1029,6 +1048,39 @@
       ]
     },
     {
+      "id": "aiserver.v1.GrokBotService/ListGrokBotAccountAutomations",
+      "name": "ListGrokBotAccountAutomations",
+      "evidence": "local-audit/2026-12-03#batch-routine-inventory",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#batch-routine-inventory",
+        "local-audit/2026-12-03#multi-bot-routine-inventory"
+      ],
+      "scope": "A fixture routine appeared in the account list. The IDs for all four routines across three owned bots matched independent reads.",
+      "restrictions": [
+        "Use an explicit nonempty list of bot IDs from the current account."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "ListGrokBotAccountAutomations",
+      "allowedRequestFields": [
+        "agentIds",
+        "timeZone"
+      ],
+      "requiredRequestFields": [
+        "agentIds"
+      ],
+      "nonBlankStringFields": [
+        "agentIds",
+        "timeZone"
+      ],
+      "nonEmptyArrayFields": [
+        "agentIds"
+      ]
+    },
+    {
       "id": "aiserver.v1.GrokBotService/ListGrokBotAgentAccessPrincipals",
       "name": "ListGrokBotAgentAccessPrincipals",
       "evidence": "historical-audit/79",
@@ -1116,6 +1168,36 @@
       ],
       "nonBlankStringFields": [
         "agentId"
+      ]
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/ListGrokBotAgentRoutines",
+      "name": "ListGrokBotAgentRoutines",
+      "evidence": "local-audit/2026-12-03#rich-routine-inventory",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#rich-routine-inventory"
+      ],
+      "scope": "Matched the routine identity, display trigger, and viewer-permission metadata for the disposable bot with the 1.7.0 client.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Read-only routine inventory."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "ListGrokBotAgentRoutines",
+      "allowedRequestFields": [
+        "agentId",
+        "timeZone"
+      ],
+      "requiredRequestFields": [
+        "agentId"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "timeZone"
       ]
     },
     {
@@ -1213,6 +1295,37 @@
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
       "method": "ListGrokBotUserComputers"
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/ListPublicGrokBotChangelog",
+      "name": "ListPublicGrokBotChangelog",
+      "evidence": "local-audit/2026-12-03#vendor-release-feed-pagination",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#vendor-release-feed-pagination"
+      ],
+      "scope": "Read two disjoint pages with the returned next-page token and verified release identities.",
+      "restrictions": [
+        "Bounded public feed page size. Platform and surface filters remain reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "ListPublicGrokBotChangelog",
+      "allowedRequestFields": [
+        "pageSize",
+        "pageToken"
+      ],
+      "requiredRequestFields": [
+        "pageSize"
+      ],
+      "minIntegerFields": {
+        "pageSize": 1
+      },
+      "maxIntegerFields": {
+        "pageSize": 50
+      }
     },
     {
       "id": "aiserver.v1.GrokBotService/ListPublicGrokBotMarketplaceListings",
@@ -2289,6 +2402,22 @@
       "allFieldsLiveVerified": false
     },
     {
+      "id": "cli/changelog",
+      "name": "changelog",
+      "evidence": "local-audit/2026-12-03#vendor-release-feed-pagination",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#vendor-release-feed-pagination"
+      ],
+      "scope": "Read the public Grok Bot release feed and page token.",
+      "restrictions": [
+        "Bounded public feed."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
       "id": "cli/download",
       "name": "download",
       "evidence": "historical-audit/attachments.json#summary",
@@ -2619,6 +2748,24 @@
       "allFieldsLiveVerified": false
     },
     {
+      "id": "cli/routine-inventory",
+      "name": "routine-inventory",
+      "evidence": "local-audit/2026-12-03#batch-routine-inventory",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#batch-routine-inventory",
+        "local-audit/2026-12-03#multi-bot-routine-inventory",
+        "local-audit/2026-12-03#rich-routine-inventory"
+      ],
+      "scope": "Read the current-account summary or one owned bot’s rich routine inventory.",
+      "restrictions": [
+        "Read-only inventory."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
       "id": "cli/routines",
       "name": "routines",
       "evidence": "historical-audit/routines.json#verification",
@@ -2939,6 +3086,22 @@
         "gateway",
         "connect"
       ]
+    },
+    {
+      "id": "cli/usage",
+      "name": "usage",
+      "evidence": "local-audit/2026-12-03#bot-usage-breakdown",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#bot-usage-breakdown"
+      ],
+      "scope": "Read the personal weekly usage breakdown.",
+      "restrictions": [
+        "Current user only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
     },
     {
       "id": "cli/watch",

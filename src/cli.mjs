@@ -244,6 +244,15 @@ export async function main(argv = process.argv.slice(2), client) {
     case 'knowledge-delete':
       count(p, 2);
       return print(await sdk.deleteKnowledgeFile({ botId: p[0], name: p[1] }));
+    case 'routine-inventory':
+      if (p.length > 1) throw new UsageError('routine-inventory takes at most one bot.');
+      return print(await sdk.routineInventory({ botId: p[0], timeZone: o['time-zone'] }));
+    case 'usage':
+      count(p, 0);
+      return print(await sdk.getUsage());
+    case 'changelog':
+      count(p, 0);
+      return print(await sdk.listChangelog({ pageSize: o['page-size'], pageToken: o['page-token'] }));
     case 'thread': count(p, 2); return print(await api.readThread(client, p[0], p[1], { ...scanOptions(o),
       gatewayClient: o.gateway || o.connect ? await gateway(o.gateway, client, o.connect) : undefined }));
     case 'search': {

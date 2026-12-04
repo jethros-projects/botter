@@ -5,6 +5,7 @@ import { history, searchHistory, sendMessage, waitForReply, watchBots } from './
 import { uploadAttachment, downloadAttachment, listArtifactReferences } from './attachments.mjs';
 import * as knowledge from './knowledge-files.mjs';
 import * as workflows from './native-workflows.mjs';
+import * as observability from './observability.mjs';
 import { resolveApiMethod, validateApiRequest } from './schema.mjs';
 import { assertApiMethodSupported, assertApiRequestSupported, assertCommandSupported, getVerifiedSupport } from './support.mjs';
 import { BotterError, invalid, sdkError } from './sdk-errors.mjs';
@@ -103,7 +104,7 @@ export class BotterClient {
   capabilities() {
     const support = getVerifiedSupport();
     return Object.freeze({ send: true, history: true, search: true, watch: true, upload: true, download: true, artifacts: true,
-      nativeSearch: true, skills: true,
+      nativeSearch: true, skills: true, routineInventory: true, usage: true, changelog: true,
       knowledgeFiles: Object.freeze({ maxBytes: MAX_BYTES }),
       ...(this.#clientVersion === undefined ? {} : { clientVersion: this.#clientVersion }),
       attachments: Object.freeze({ maxBytes: MAX_BYTES, uploadModes: Object.freeze(['SINGLE_PUT']), downloadOutcomes: Object.freeze(['STORE']) }),
@@ -323,6 +324,19 @@ export class BotterClient {
     this.#assertOpen();
     object(input, ['botId', 'name']);
     return this.#run(options, (client, signal) => knowledge.deleteKnowledgeFile(client, { ...input, signal }));
+  }
+  async routineInventory(input = {}, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'timeZone']);
+    return this.#run(options, (client, signal) => observability.routineInventory(client, { ...input, signal }));
+  }
+  async getUsage(options = {}) {
+    return this.#run(options, (client, signal) => observability.getUsage(client, { signal }));
+  }
+  async listChangelog(input = {}, options = {}) {
+    this.#assertOpen();
+    object(input, ['pageSize', 'pageToken']);
+    return this.#run(options, (client, signal) => observability.listChangelog(client, { ...input, signal }));
   }
   async close() {
     if (this.#closing) return this.#closing;

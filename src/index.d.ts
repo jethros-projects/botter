@@ -488,6 +488,47 @@ export interface DownloadKnowledgeFileResult {
   sha256: string;
 }
 
+export interface RoutineInventoryInput { botId?: string; timeZone?: string }
+export interface RoutineSummary {
+  botId: string;
+  botName: string;
+  routineId: string;
+  automationId: string;
+  name: string;
+  isEnabled: boolean;
+  createdAtMs: string | null;
+  nextRunAtMs: string | null;
+  triggerType?: string;
+  triggerDescription?: string;
+  schedule?: string;
+  allowedActions?: Array<string | number>;
+}
+
+export interface RoutineInventoryResult {
+  scope: 'account' | 'bot';
+  routines: RoutineSummary[];
+  unavailableBots: Array<{ botId: string; botName: string }>;
+}
+
+export interface UsageResult {
+  weeklyLimit: {
+    periodStartMs: string | null;
+    periodEndMs: string | null;
+    bySource: Array<{ dayMs: string | null; source: string | number; ppm: number }>;
+    byBot: Array<{ dayMs: string | null; botId: string; ppm: number }>;
+  } | null;
+}
+
+export interface ChangelogEntry {
+  platform: string;
+  version: string;
+  title: string;
+  releasedOn: string;
+  includes: string[];
+  items: Array<{ changeId: string; surface: string; minVersion: string; kind: string; plan: string; description: string }>;
+}
+export interface ChangelogResult { entries: ChangelogEntry[]; nextPageToken: string | null }
+
 export interface Capabilities {
   readonly send: true;
   readonly history: true;
@@ -499,6 +540,9 @@ export interface Capabilities {
   readonly nativeSearch: true;
   readonly skills: true;
   readonly knowledgeFiles: { readonly maxBytes: number };
+  readonly routineInventory: true;
+  readonly usage: true;
+  readonly changelog: true;
   readonly clientVersion?: string;
   readonly attachments: {
     readonly maxBytes: number;
@@ -530,6 +574,9 @@ export class BotterClient {
   uploadKnowledgeFile(input: UploadKnowledgeFileInput, options?: RequestOptions): Promise<KnowledgeFile & { sha256: string }>;
   downloadKnowledgeFile(input: DownloadKnowledgeFileInput, options?: RequestOptions): Promise<DownloadKnowledgeFileResult>;
   deleteKnowledgeFile(input: { botId: string; name: string }, options?: RequestOptions): Promise<{ name: string }>;
+  routineInventory(input?: RoutineInventoryInput, options?: RequestOptions): Promise<RoutineInventoryResult>;
+  getUsage(options?: RequestOptions): Promise<UsageResult>;
+  listChangelog(input?: { pageSize?: number; pageToken?: string }, options?: RequestOptions): Promise<ChangelogResult>;
   capabilities(): Capabilities;
   /** Idempotent cleanup; this never logs out of the account. */
   close(): Promise<void>;
