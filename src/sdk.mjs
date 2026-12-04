@@ -3,6 +3,8 @@ import { TranscriptSubscription } from './subscription.mjs';
 import { randomUUID } from 'node:crypto';
 import { history, searchHistory, sendMessage, waitForReply, watchBots } from './conversations.mjs';
 import { uploadAttachment, downloadAttachment, listArtifactReferences } from './attachments.mjs';
+import * as knowledge from './knowledge-files.mjs';
+import * as workflows from './native-workflows.mjs';
 import { resolveApiMethod, validateApiRequest } from './schema.mjs';
 import { assertApiMethodSupported, assertApiRequestSupported, assertCommandSupported, getVerifiedSupport } from './support.mjs';
 import { BotterError, invalid, sdkError } from './sdk-errors.mjs';
@@ -64,13 +66,14 @@ const accepted = value => [1, 2, 3].includes(value) || typeof value === 'string'
 
 
 export class BotterClient {
-  #transport; #owned; #closed = false; #closing; #pending = new Set(); #subscriptions = new Set(); #maxBuffer; #auth;
+  #transport; #owned; #closed = false; #closing; #pending = new Set(); #subscriptions = new Set(); #maxBuffer; #auth; #clientVersion;
   constructor(options = {}) {
     object(options, ['tokenProvider', 'authManager', 'fetchImpl', 'http2Connect', 'version', 'transport', 'ownsTransport', 'maxBufferEvents'], 'options');
     integer(options.maxBufferEvents, 'maxBufferEvents', 1, 10000);
     if (options.ownsTransport !== undefined && typeof options.ownsTransport !== 'boolean') throw invalid('ownsTransport must be a boolean.');
     if (options.transport !== undefined && (!options.transport || typeof options.transport !== 'object')) throw invalid('transport must be an object implementing RawClient.');
     this.#transport = options.transport ?? new GrokBotClient(options);
+    this.#clientVersion = options.transport === undefined ? this.#transport.version : undefined;
     this.#owned = options.ownsTransport ?? options.transport === undefined;
     this.#maxBuffer = options.maxBufferEvents ?? 256;
     this.#auth = Object.freeze({
@@ -100,6 +103,9 @@ export class BotterClient {
   capabilities() {
     const support = getVerifiedSupport();
     return Object.freeze({ send: true, history: true, search: true, watch: true, upload: true, download: true, artifacts: true,
+      nativeSearch: true, skills: true,
+      knowledgeFiles: Object.freeze({ maxBytes: MAX_BYTES }),
+      ...(this.#clientVersion === undefined ? {} : { clientVersion: this.#clientVersion }),
       attachments: Object.freeze({ maxBytes: MAX_BYTES, uploadModes: Object.freeze(['SINGLE_PUT']), downloadOutcomes: Object.freeze(['STORE']) }),
       verifiedAt: support.verifiedAt, backend: Object.freeze(support.backend.map(entry => entry.id)) });
   }
@@ -268,6 +274,55 @@ export class BotterClient {
       this.#subscriptions.add(subscription);
       return subscription;
     } catch (error) { op.cleanup(); throw sdkError(error, op.signal); }
+  }
+  async searchNative(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'query', 'target', 'limit', 'beforeSeq']);
+    return this.#run(options, (client, signal) => workflows.searchNative(client, { ...input, signal }));
+  }
+  async listSkills(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId']);
+    return this.#run(options, (client, signal) => workflows.listSkills(client, { ...input, signal }));
+  }
+  async createSkill(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'name', 'content', 'description']);
+    return this.#run(options, (client, signal) => workflows.createSkill(client, { ...input, signal }));
+  }
+  async updateSkill(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'name', 'content', 'description', 'expectedContent', 'expectedDescription']);
+    return this.#run(options, (client, signal) => workflows.updateSkill(client, { ...input, signal }));
+  }
+  async deleteSkill(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'name']);
+    return this.#run(options, (client, signal) => workflows.deleteSkill(client, { ...input, signal }));
+  }
+  async listKnowledgeFiles(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'pageToken']);
+    return this.#run(options, (client, signal) => knowledge.listKnowledgeFiles(client, { ...input, signal }));
+  }
+  async uploadKnowledgeFile(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'path', 'name', 'mimeType', 'maxBytes']);
+    return this.#run(options, (client, signal) => knowledge.uploadKnowledgeFile(client, {
+      ...input, fetchImpl: this.#transport.fetch, signal,
+    }));
+  }
+  async downloadKnowledgeFile(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'path', 'output', 'maxBytes', 'overwrite']);
+    return this.#run(options, (client, signal) => knowledge.downloadKnowledgeFile(client, {
+      ...input, fetchImpl: this.#transport.fetch, signal,
+    }));
+  }
+  async deleteKnowledgeFile(input, options = {}) {
+    this.#assertOpen();
+    object(input, ['botId', 'name']);
+    return this.#run(options, (client, signal) => knowledge.deleteKnowledgeFile(client, { ...input, signal }));
   }
   async close() {
     if (this.#closing) return this.#closing;

@@ -32,12 +32,24 @@ function support() {
     const method = resolveApiMethod(`${entry.service}.${entry.method}`);
     const key = `${method.service}/${method.name}`;
     if (entry.id !== key || backend.has(key)) throw new Error('Invalid or duplicate backend operation in support manifest.');
-    const fields = new Set(method.inputFields.map(field => field.jsonName));
-    for (const option of ['allowedRequestFields', 'requiredRequestFields', 'nonEmptyArrayFields']) {
+    const fields = new Map(method.inputFields.map(field => [field.jsonName, field]));
+    for (const option of ['allowedRequestFields', 'requiredRequestFields', 'nonEmptyArrayFields', 'nonBlankStringFields']) {
       if (entry[option] !== undefined && (!Array.isArray(entry[option])
         || entry[option].some(field => !fields.has(field)) || new Set(entry[option]).size !== entry[option].length))
         throw new Error(`Invalid ${option} in support manifest.`);
     }
+    if (entry.nonBlankStringFields?.some(field => fields.get(field).type !== 'string'))
+      throw new Error('Invalid nonBlankStringFields in support manifest.');
+    if (entry.maxArrayItems !== undefined && (!entry.maxArrayItems || typeof entry.maxArrayItems !== 'object'
+      || Array.isArray(entry.maxArrayItems) || Object.entries(entry.maxArrayItems).some(([field, maximum]) =>
+        !fields.get(field)?.repeated || !Number.isSafeInteger(maximum) || maximum < 1)))
+      throw new Error('Invalid maxArrayItems in support manifest.');
+    if (entry.requiredValuesWhenPresent !== undefined && (!entry.requiredValuesWhenPresent
+      || typeof entry.requiredValuesWhenPresent !== 'object' || Array.isArray(entry.requiredValuesWhenPresent)
+      || Object.entries(entry.requiredValuesWhenPresent).some(([field, requirements]) =>
+        !fields.has(field) || !requirements || typeof requirements !== 'object' || Array.isArray(requirements)
+        || Object.entries(requirements).some(([key, values]) => !fields.has(key) || !Array.isArray(values) || !values.length))))
+      throw new Error('Invalid requiredValuesWhenPresent in support manifest.');
     if (entry.allowedRequestObjectFields !== undefined) {
       const objects = entry.allowedRequestObjectFields;
       if (!objects || typeof objects !== 'object' || Array.isArray(objects) || Object.entries(objects).some(([name, allowed]) => {
@@ -55,9 +67,12 @@ function support() {
         || Array.isArray(entry[option]) || Object.entries(entry[option]).some(([field, boundary]) =>
           !fields.has(field) || !/^-?\d+$/.test(String(boundary))))) throw new Error(`Invalid ${option} in support manifest.`);
     }
-    if (entry.mutuallyExclusiveTrueFields !== undefined && (!Array.isArray(entry.mutuallyExclusiveTrueFields)
-      || entry.mutuallyExclusiveTrueFields.some(group => !Array.isArray(group) || group.length < 2
-        || group.some(field => !fields.has(field))))) throw new Error('Invalid mutuallyExclusiveTrueFields in support manifest.');
+    for (const option of ['mutuallyExclusiveTrueFields', 'fieldsRequiredTogether']) {
+      if (entry[option] !== undefined && (!Array.isArray(entry[option])
+        || entry[option].some(group => !Array.isArray(group) || group.length < 2
+          || group.some(field => !fields.has(field)) || new Set(group).size !== group.length)))
+        throw new Error(`Invalid ${option} in support manifest.`);
+    }
     backend.set(key, entry);
   }
   for (const entry of manifest.gateway) {
@@ -127,6 +142,26 @@ export function assertApiRequestSupported(method, input) {
   }
   for (const field of verification.nonEmptyArrayFields ?? []) {
     if (!Array.isArray(input[field]) || !input[field].length) reject(`field ${field} must contain at least one value.`);
+  }
+  for (const field of verification.nonBlankStringFields ?? []) {
+    if (!Object.hasOwn(input, field)) continue;
+    const values = Array.isArray(input[field]) ? input[field] : [input[field]];
+    if (values.some(value => typeof value !== 'string' || !value.trim())) reject(`field ${field} must contain nonblank strings.`);
+  }
+  for (const [field, maximum] of Object.entries(verification.maxArrayItems ?? {})) {
+    if (Object.hasOwn(input, field) && (!Array.isArray(input[field]) || input[field].length > maximum))
+      reject(`field ${field} must contain at most ${maximum} values.`);
+  }
+  for (const [field, requirements] of Object.entries(verification.requiredValuesWhenPresent ?? {})) {
+    if (!Object.hasOwn(input, field)) continue;
+    for (const [requiredField, allowedValues] of Object.entries(requirements))
+      if (!allowedValues.some(value => Object.is(value, input[requiredField])))
+        reject(`field ${field} must be paired with a supported value for ${requiredField}.`);
+  }
+  for (const group of verification.fieldsRequiredTogether ?? []) {
+    if (group.some(field => Object.hasOwn(input, field))
+      && group.some(field => !Object.hasOwn(input, field) || input[field] === null))
+      reject(`fields ${group.join(', ')} must be supplied together.`);
   }
   for (const [field, maximum] of Object.entries(verification.maxIntegerFields ?? {})) {
     if (Object.hasOwn(input, field) && input[field] !== null && BigInt(input[field]) > BigInt(maximum))

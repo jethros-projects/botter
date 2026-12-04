@@ -64,6 +64,24 @@ function prompt(o) {
   if ((o.text === undefined) === (o.file === undefined)) throw new UsageError('Use exactly one of --text and --file.');
   return o.file === undefined ? o.text : fs.readFileSync(o.file, 'utf8');
 }
+function skillFile(filename) {
+  if (filename === undefined) throw new UsageError('Supply --file with the skill content.');
+  const maxBytes = 1024 * 1024;
+  const descriptor = fs.openSync(filename, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  try {
+    const file = fs.fstatSync(descriptor);
+    if (!file.isFile() || file.size > maxBytes) throw new UsageError('Supply a regular skill file up to 1 MiB.');
+    const bytes = Buffer.alloc(file.size + 1);
+    let read = 0;
+    while (read < bytes.length) {
+      const length = fs.readSync(descriptor, bytes, read, bytes.length - read);
+      if (!length) break;
+      read += length;
+    }
+    if (read !== file.size) throw new UsageError('The skill file changed while it was being read.');
+    return bytes.toString('utf8', 0, read);
+  } finally { fs.closeSync(descriptor); }
+}
 function jsonInput(o, inline, file, fallback) {
   if (o[inline] !== undefined && o[file] !== undefined) throw new UsageError(`Use --${inline} or --${file}, not both.`);
   if (o[inline] === undefined && o[file] === undefined) {
@@ -190,6 +208,42 @@ export async function main(argv = process.argv.slice(2), client) {
       return print(o.full ? bots : bots.map(b => ({ name: b.name, agentId: b.agentId, id: b.id, kind: b.kind, harness: b.harness })));
     }
     case 'history': count(p, 1); return print(cliResult(await sdk.history({ botId: p[0], limit: o.limit, beforeSeq: o.before })));
+    case 'search-native':
+      count(p, 1);
+      return print(await sdk.searchNative({ botId: p[0], query: o.query, target: o.target, limit: o.limit,
+        beforeSeq: o.before }));
+    case 'skills':
+      count(p, 1);
+      return print(await sdk.listSkills({ botId: p[0] }));
+    case 'skill-create':
+    case 'skill-update': {
+      count(p, 2);
+      if (!p[0].trim() || !p[1].trim()) throw new UsageError('Supply a bot and a nonempty skill name.');
+      if ((o['expected-file'] === undefined) !== (o['expected-description'] === undefined)) {
+        throw new UsageError('Supply --expected-file and --expected-description together.');
+      }
+      const input = { botId: p[0], name: p[1], content: skillFile(o.file), description: o.description };
+      if (command === 'skill-create') return print(await sdk.createSkill(input));
+      return print(await sdk.updateSkill({ ...input, expectedDescription: o['expected-description'],
+        expectedContent: o['expected-file'] === undefined ? undefined : skillFile(o['expected-file']) }));
+    }
+    case 'skill-delete':
+      count(p, 2);
+      return print(await sdk.deleteSkill({ botId: p[0], name: p[1] }));
+    case 'knowledge-files':
+      count(p, 1);
+      return print(await sdk.listKnowledgeFiles({ botId: p[0], pageToken: o['page-token'] }));
+    case 'knowledge-upload':
+      count(p, 2);
+      return print(await sdk.uploadKnowledgeFile({ botId: p[0], path: p[1], name: o.name,
+        mimeType: o['mime-type'], maxBytes: o['max-bytes'] }));
+    case 'knowledge-download':
+      count(p, 2);
+      return print(await sdk.downloadKnowledgeFile({ botId: p[0], path: p[1], output: o.out,
+        maxBytes: o['max-bytes'], overwrite: o.overwrite }));
+    case 'knowledge-delete':
+      count(p, 2);
+      return print(await sdk.deleteKnowledgeFile({ botId: p[0], name: p[1] }));
     case 'thread': count(p, 2); return print(await api.readThread(client, p[0], p[1], { ...scanOptions(o),
       gatewayClient: o.gateway || o.connect ? await gateway(o.gateway, client, o.connect) : undefined }));
     case 'search': {
@@ -293,7 +347,7 @@ export async function main(argv = process.argv.slice(2), client) {
       const capabilities = sdk.capabilities();
       return print({
         serverRuntime: (await client.rpc('GetGrokBotRuntimeCapabilities', {})).capabilities,
-        cli: { verifiedAt: support.verifiedAt,
+        cli: { verifiedAt: support.verifiedAt, clientVersion: capabilities.clientVersion,
           commands: support.commands.map(entry => entry.name),
           backend: support.backend.map(entry => entry.id),
           gateway: support.gateway.map(entry => entry.method),

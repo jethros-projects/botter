@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "verifiedAt": "2026-10-17T23:38:27.654656+00:00",
+  "verifiedAt": "2026-12-03T22:06:49.658Z",
   "proposalOnly": false,
   "scopePolicy": "Only listed exact paths are proposed callable. Successful payloads establish method/transport behavior, not every field/value or downstream external-tool semantics.",
   "backend": [
@@ -464,6 +464,86 @@
       ]
     },
     {
+      "id": "aiserver.v1.GrokBotService/AddGrokBotAgentSkill",
+      "name": "AddGrokBotAgentSkill",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Created a labeled skill on a disposable bot and verified its content in the catalog.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "AddGrokBotAgentSkill",
+      "allowedRequestFields": [
+        "agentId",
+        "name",
+        "description",
+        "content"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "name",
+        "content"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "name",
+        "content"
+      ]
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/BeginGrokBotAgentFileUpload",
+      "name": "BeginGrokBotAgentFileUpload",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Prepared a signed upload target for a 48-byte disposable knowledge file.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "BeginGrokBotAgentFileUpload",
+      "allowedRequestFields": [
+        "agentId",
+        "fileName",
+        "sizeBytes",
+        "sha256Hex",
+        "contentType"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "fileName",
+        "sizeBytes",
+        "sha256Hex",
+        "contentType"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "fileName",
+        "sha256Hex",
+        "contentType"
+      ],
+      "minIntegerFields": {
+        "sizeBytes": 1
+      },
+      "maxIntegerFields": {
+        "sizeBytes": 5242880
+      }
+    },
+    {
       "id": "aiserver.v1.GrokBotService/BeginGrokBotAttachmentUpload",
       "name": "BeginGrokBotAttachmentUpload",
       "evidence": "historical-audit/attachments.json#uploads",
@@ -641,6 +721,37 @@
       "method": "DeleteGrokBotAgentAutomation"
     },
     {
+      "id": "aiserver.v1.GrokBotService/DeleteGrokBotAgentFile",
+      "name": "DeleteGrokBotAgentFile",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Deleted the exact disposable knowledge file and verified catalog absence.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "DeleteGrokBotAgentFile",
+      "allowedRequestFields": [
+        "agentId",
+        "name"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "name"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "name"
+      ]
+    },
+    {
       "id": "aiserver.v1.GrokBotService/DismissGrokBotWidget",
       "name": "DismissGrokBotWidget",
       "evidence": "historical-audit/widget-dismiss.json#verification",
@@ -654,6 +765,37 @@
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
       "method": "DismissGrokBotWidget"
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/FinishGrokBotAgentFileUpload",
+      "name": "FinishGrokBotAgentFileUpload",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Finalized the disposable knowledge file after its signed upload and matched its identity in the catalog.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "FinishGrokBotAgentFileUpload",
+      "allowedRequestFields": [
+        "agentId",
+        "uploadToken"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "uploadToken"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "uploadToken"
+      ]
     },
     {
       "id": "aiserver.v1.GrokBotService/GetGrokBotAgentAccess",
@@ -920,6 +1062,63 @@
       "method": "ListGrokBotAgentAutomations"
     },
     {
+      "id": "aiserver.v1.GrokBotService/ListGrokBotAgentBotSkills",
+      "name": "ListGrokBotAgentBotSkills",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Read the disposable bot skill independently before creation, after updates, and after deletion.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "ListGrokBotAgentBotSkills",
+      "allowedRequestFields": [
+        "agentId"
+      ],
+      "requiredRequestFields": [
+        "agentId"
+      ],
+      "nonBlankStringFields": [
+        "agentId"
+      ]
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/ListGrokBotAgentFiles",
+      "name": "ListGrokBotAgentFiles",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Read the owned knowledge-file catalog before upload, after upload, and after deletion.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "ListGrokBotAgentFiles",
+      "allowedRequestFields": [
+        "agentId",
+        "pageToken"
+      ],
+      "requiredRequestFields": [
+        "agentId"
+      ],
+      "nonBlankStringFields": [
+        "agentId"
+      ]
+    },
+    {
       "id": "aiserver.v1.GrokBotService/ListGrokBotAgentStatuses",
       "name": "ListGrokBotAgentStatuses",
       "evidence": "historical-audit/55",
@@ -1088,6 +1287,81 @@
       "method": "ReadGrokBotAgentAttachmentChunk"
     },
     {
+      "id": "aiserver.v1.GrokBotService/RemoveGrokBotAgentSkill",
+      "name": "RemoveGrokBotAgentSkill",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Removed the exact disposable skill and verified its absence.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "RemoveGrokBotAgentSkill",
+      "allowedRequestFields": [
+        "agentId",
+        "name"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "name"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "name"
+      ]
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/ResolveGrokBotAgentFileReads",
+      "name": "ResolveGrokBotAgentFileReads",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Resolved one persistent knowledge-file path for a byte-identical signed download.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "ResolveGrokBotAgentFileReads",
+      "allowedRequestFields": [
+        "agentId",
+        "store",
+        "paths"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "store",
+        "paths"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "paths"
+      ],
+      "nonEmptyArrayFields": [
+        "paths"
+      ],
+      "maxArrayItems": {
+        "paths": 1
+      },
+      "allowedFieldValues": {
+        "store": [
+          "GROK_BOT_AGENT_FILE_STORE_BOT"
+        ]
+      }
+    },
+    {
       "id": "aiserver.v1.GrokBotService/ResolveGrokBotAttachmentReads",
       "name": "ResolveGrokBotAttachmentReads",
       "evidence": "historical-audit/16",
@@ -1118,6 +1392,62 @@
       "allFieldsLiveVerified": false,
       "service": "GrokBotService",
       "method": "RespondGrokBotWidget"
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/SearchGrokBotTranscripts",
+      "name": "SearchGrokBotTranscripts",
+      "evidence": "local-audit/2026-12-03#native-message-search",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#native-message-search",
+        "local-audit/2026-12-03#native-file-search"
+      ],
+      "scope": "Matched owned synthetic messages and an attachment filename. An exclusive sequence bound returned the older message.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Search messages or files. An exclusive sequence bound is supported for messages. Continuation requests remain reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "SearchGrokBotTranscripts",
+      "allowedRequestFields": [
+        "agentId",
+        "query",
+        "target",
+        "limit",
+        "beforeSeq"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "query",
+        "target",
+        "limit"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "query"
+      ],
+      "allowedFieldValues": {
+        "target": [
+          "GROK_BOT_TRANSCRIPT_SEARCH_TARGET_MESSAGES",
+          "GROK_BOT_TRANSCRIPT_SEARCH_TARGET_FILES"
+        ]
+      },
+      "minIntegerFields": {
+        "limit": 1
+      },
+      "maxIntegerFields": {
+        "limit": 100
+      },
+      "requiredValuesWhenPresent": {
+        "beforeSeq": {
+          "target": [
+            "GROK_BOT_TRANSCRIPT_SEARCH_TARGET_MESSAGES"
+          ]
+        }
+      }
     },
     {
       "id": "aiserver.v1.GrokBotService/SendGrokBotAgentMessage",
@@ -1306,6 +1636,50 @@
           true
         ]
       }
+    },
+    {
+      "id": "aiserver.v1.GrokBotService/UpdateGrokBotAgentSkill",
+      "name": "UpdateGrokBotAgentSkill",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Updated the exact disposable skill with its previous content and description, then verified the new content.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only.",
+        "Supply the prior content and description together when using the update precondition."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03",
+      "service": "GrokBotService",
+      "method": "UpdateGrokBotAgentSkill",
+      "allowedRequestFields": [
+        "agentId",
+        "name",
+        "description",
+        "content",
+        "expectedContent",
+        "expectedDescription"
+      ],
+      "requiredRequestFields": [
+        "agentId",
+        "name",
+        "content"
+      ],
+      "nonBlankStringFields": [
+        "agentId",
+        "name",
+        "content"
+      ],
+      "fieldsRequiredTogether": [
+        [
+          "expectedContent",
+          "expectedDescription"
+        ]
+      ]
     },
     {
       "id": "aiserver.v1.GrokBotService/UpdateGrokBotUserRuntimeSettings",
@@ -1990,6 +2364,74 @@
       "allFieldsLiveVerified": false
     },
     {
+      "id": "cli/knowledge-delete",
+      "name": "knowledge-delete",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Delete one named knowledge file owned by the selected bot.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "cli/knowledge-download",
+      "name": "knowledge-download",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Download a persistent knowledge file by signed GET.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "cli/knowledge-files",
+      "name": "knowledge-files",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "List persistent knowledge files owned by the selected bot.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "cli/knowledge-upload",
+      "name": "knowledge-upload",
+      "evidence": "local-audit/2026-12-03#persistent-bot-files-roundtrip",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#persistent-bot-files-roundtrip"
+      ],
+      "scope": "Upload a persistent knowledge file by signed PUT and finalize it.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Persistent bot knowledge files only. The conversation attachment store has a separate contract."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
       "id": "cli/list",
       "name": "list",
       "evidence": "historical-audit/root-evidence.json#0",
@@ -2208,6 +2650,23 @@
       "allFieldsLiveVerified": false
     },
     {
+      "id": "cli/search-native",
+      "name": "search-native",
+      "evidence": "local-audit/2026-12-03#native-message-search",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#native-message-search",
+        "local-audit/2026-12-03#native-file-search"
+      ],
+      "scope": "Find indexed messages or filenames in one owned bot.",
+      "restrictions": [
+        "Use bounded search requests."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
       "id": "cli/send",
       "name": "send",
       "evidence": "historical-audit/root-evidence.json#11",
@@ -2278,6 +2737,74 @@
       "allowedPatchFields": [
         "pinnedAgents"
       ]
+    },
+    {
+      "id": "cli/skill-create",
+      "name": "skill-create",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Create bot-local skill instructions and read them back.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "cli/skill-delete",
+      "name": "skill-delete",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Remove the exact bot-local skill and verify absence.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "cli/skill-update",
+      "name": "skill-update",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "Update the exact bot-local skill and read back its content.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "cli/skills",
+      "name": "skills",
+      "evidence": "local-audit/2026-12-03#skill-crud-versioning",
+      "evidenceRefs": [
+        "local-audit/2026-12-03#skill-crud-versioning"
+      ],
+      "scope": "List bot-local skill instructions.",
+      "restrictions": [
+        "Use the ID of a bot in the current account.",
+        "Manage bot-local skill instructions. Revision history remains reference only."
+      ],
+      "proofLevel": "positive_live_semantic",
+      "decision": "retain_restricted",
+      "allFieldsLiveVerified": false,
+      "verifiedAt": "2026-12-03"
     },
     {
       "id": "cli/status",
@@ -2473,17 +3000,12 @@
     "reason": "No usable authenticated relay session;401 handshake."
   },
   "counts": {
-    "backend": 69,
+    "backend": 83,
     "gateway": 21,
-    "commands": 43,
-    "liveVerifiedCommands": 39,
+    "commands": 55,
+    "liveVerifiedCommands": 51,
     "operationalAuthCommands": 4,
-    "originalEntries": 830,
-    "additionalPublicRestRoutes": 4,
-    "totalDiscoveredEntriesIncludingPublicRest": 834,
-    "removedOrPending": 697,
-    "removedIncludingPublicRest": 701,
-    "retainedIncludingOperationalAuth": 133
+    "retainedIncludingOperationalAuth": 159
   },
   "pendingCorrections": [],
   "sourceFiles": {
@@ -2518,5 +3040,19 @@
     "historical-audit/attachments.mjs": "948d3f51b7653cad046b7ee51e3a0bc176d89ce0c13ea67f43943e9302ada7d8"
   },
   "auditStatus": "implementation_applied",
-  "evidenceNote": "Historical local audit references identify private, unpublished observations. They are not bundled, independently reproducible evidence, or a guarantee of availability for other accounts."
+  "evidenceNote": "Audit references identify private observations outside the package. Each entry records the tested scope. The latest audit date does not apply to all historical entries.",
+  "historicalVerifiedAt": "2026-10-17T23:38:27.654656+00:00",
+  "historicalCounts": {
+    "backend": 69,
+    "gateway": 21,
+    "commands": 43,
+    "liveVerifiedCommands": 39,
+    "operationalAuthCommands": 4,
+    "originalEntries": 830,
+    "additionalPublicRestRoutes": 4,
+    "totalDiscoveredEntriesIncludingPublicRest": 834,
+    "removedOrPending": 697,
+    "removedIncludingPublicRest": 701,
+    "retainedIncludingOperationalAuth": 133
+  }
 }

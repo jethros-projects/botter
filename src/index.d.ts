@@ -395,6 +395,99 @@ export interface ArtifactsResult {
   note: string;
 }
 
+export type NativeSearchInput = {
+  botId: string;
+  query: string;
+  limit?: number;
+} & (
+  | { target?: 'messages'; beforeSeq?: string }
+  | { target: 'files'; beforeSeq?: never }
+);
+
+export interface NativeSearchMessage {
+  entryId: string;
+  seq: string;
+  role: string | null;
+  snippet: string;
+  timestampMs: string | null;
+}
+
+export interface NativeSearchFile {
+  entryId: string;
+  fileName: string;
+  ext: string | null;
+  mime: string | null;
+  kind: string | null;
+  timestampMs: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface NativeSearchResult {
+  botId: string;
+  target: 'messages' | 'files';
+  complete: boolean;
+  continuation: string | null;
+  nextBeforeSeq: string | null;
+  messages: NativeSearchMessage[];
+  files: NativeSearchFile[];
+}
+
+export interface Skill {
+  name: string;
+  description: string;
+  content: string | null;
+  updatedAtMs: string | null;
+  lastUsedAtMs: string | null;
+}
+
+export interface SkillTarget { botId: string; name: string }
+export interface CreateSkillInput extends SkillTarget { content: string; description?: string }
+export type UpdateSkillInput = CreateSkillInput & (
+  | { expectedContent: string; expectedDescription: string }
+  | { expectedContent?: never; expectedDescription?: never }
+);
+
+export interface KnowledgeFile {
+  name: string;
+  path: string;
+  sizeBytes: number;
+  contentType: string;
+  updatedAtMs?: string;
+  etag?: string;
+}
+
+export interface KnowledgeFilesResult {
+  files: KnowledgeFile[];
+  nextPageToken: string | null;
+  totalBytes: number;
+  canEdit: boolean;
+}
+
+export interface UploadKnowledgeFileInput {
+  botId: string;
+  path: string;
+  name?: string;
+  mimeType?: string;
+  maxBytes?: number;
+}
+
+export interface DownloadKnowledgeFileInput {
+  botId: string;
+  path: string;
+  output: string;
+  maxBytes?: number;
+  overwrite?: boolean;
+}
+
+export interface DownloadKnowledgeFileResult {
+  path: string;
+  output: string;
+  sizeBytes: number;
+  contentType: string;
+  sha256: string;
+}
+
 export interface Capabilities {
   readonly send: true;
   readonly history: true;
@@ -403,6 +496,10 @@ export interface Capabilities {
   readonly upload: true;
   readonly download: true;
   readonly artifacts: true;
+  readonly nativeSearch: true;
+  readonly skills: true;
+  readonly knowledgeFiles: { readonly maxBytes: number };
+  readonly clientVersion?: string;
   readonly attachments: {
     readonly maxBytes: number;
     readonly uploadModes: readonly ['SINGLE_PUT'];
@@ -424,6 +521,15 @@ export class BotterClient {
   upload(input: UploadInput, options?: RequestOptions): Promise<UploadResult>;
   download(input: DownloadInput, options?: RequestOptions): Promise<DownloadResult>;
   artifacts(input: ArtifactsInput, options?: RequestOptions): Promise<ArtifactsResult>;
+  searchNative(input: NativeSearchInput, options?: RequestOptions): Promise<NativeSearchResult>;
+  listSkills(input: { botId: string }, options?: RequestOptions): Promise<{ botId: string; skills: Skill[] }>;
+  createSkill(input: CreateSkillInput, options?: RequestOptions): Promise<{ botId: string; skill: Skill }>;
+  updateSkill(input: UpdateSkillInput, options?: RequestOptions): Promise<{ botId: string; skill: Skill }>;
+  deleteSkill(input: SkillTarget, options?: RequestOptions): Promise<SkillTarget>;
+  listKnowledgeFiles(input: { botId: string; pageToken?: string }, options?: RequestOptions): Promise<KnowledgeFilesResult>;
+  uploadKnowledgeFile(input: UploadKnowledgeFileInput, options?: RequestOptions): Promise<KnowledgeFile & { sha256: string }>;
+  downloadKnowledgeFile(input: DownloadKnowledgeFileInput, options?: RequestOptions): Promise<DownloadKnowledgeFileResult>;
+  deleteKnowledgeFile(input: { botId: string; name: string }, options?: RequestOptions): Promise<{ name: string }>;
   capabilities(): Capabilities;
   /** Idempotent cleanup; this never logs out of the account. */
   close(): Promise<void>;
